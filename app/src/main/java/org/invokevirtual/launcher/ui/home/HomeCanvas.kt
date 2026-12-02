@@ -94,6 +94,7 @@ import org.invokevirtual.launcher.data.CanvasBlock
 import org.invokevirtual.launcher.data.DarkMode
 import org.invokevirtual.launcher.data.FolderLayoutMode
 import org.invokevirtual.launcher.data.HomeCanvasState
+import org.invokevirtual.launcher.data.DockStyle
 import org.invokevirtual.launcher.data.DrawerLayout
 import org.invokevirtual.launcher.data.HomeStyle
 import org.invokevirtual.launcher.data.asPixelGridCell
@@ -551,6 +552,8 @@ fun HomeCanvas(
                         bottom = navBottomInset + when {
                             isEditMode -> 220.dp
                             isExpanded || !settings.showDock -> 32.dp
+                            // The Pixel dock is two rows tall: app icons above the search bar.
+                            settings.dockStyle == DockStyle.PIXEL -> 184.dp
                             else -> 112.dp
                         },
                     ),

@@ -154,6 +154,67 @@ fun InvokeBottomDock(
                 }
             }
 
+            DockStyle.PIXEL -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    if (quickActions.isNotEmpty()) {
+                        // Same gaps as the Home grid, so four dock icons sit under its four columns.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            quickActions.forEach { action ->
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    PixelDockIcon(
+                                        action = action,
+                                        iconStyle = iconStyle,
+                                        appCatalog = appCatalog,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        onClick = onInvokeSearchClick,
+                        shape = RoundedCornerShape(percent = 50),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            // Leaves room for the mode button, which floats at the bottom end.
+                            .padding(end = if (showModeButton) 72.dp else 0.dp)
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .semantics { contentDescription = searchCd },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = InvokeIcons.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Text(
+                                text = "Search apps",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
             DockStyle.MINIMAL_SEARCH -> {
                 Surface(
                     shape = RoundedCornerShape(percent = 50),
@@ -379,6 +440,74 @@ private fun DockActionSlotButton(
                         contentDescription = null,
                         modifier = Modifier.size(28.dp),
                     )
+                }
+            }
+        }
+    }
+}
+
+/** A dock app drawn like a Pixel Grid home icon: a round 56dp cell with no label. */
+@Composable
+private fun PixelDockIcon(
+    action: DockQuickAction,
+    iconStyle: IconStyle,
+    appCatalog: AppCatalog?,
+) {
+    val haptic = LocalHapticFeedback.current
+    val iconAsset by produceState<AppIconAsset?>(initialValue = null, action.app, appCatalog) {
+        value = if (action.app != null && appCatalog != null) appCatalog.loadIcon(action.app) else null
+    }
+    val asset = iconAsset
+    val showFullColor = asset != null && (iconStyle == IconStyle.FULL_COLOR || asset.monochrome == null)
+
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .semantics { contentDescription = action.label }
+            .combinedClickable(
+                onClick = action.onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    action.onLongClick()
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        NotificationBadgeBox(apps = listOfNotNull(action.app?.key), iconSize = 56.dp) {
+            if (asset != null && showFullColor) {
+                Image(
+                    bitmap = asset.fullColor,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val monochrome = asset?.monochrome
+                    if (monochrome != null) {
+                        Image(
+                            bitmap = monochrome,
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimaryContainer),
+                            modifier = Modifier.size(32.dp),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = action.fallbackIcon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
                 }
             }
         }

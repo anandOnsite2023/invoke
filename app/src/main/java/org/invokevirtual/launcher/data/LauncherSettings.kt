@@ -54,6 +54,9 @@ enum class ClockAlignment(val label: String) {
 enum class DockStyle(val label: String) {
     TOOLBAR("Toolbar"),
     MINIMAL_SEARCH("Search Pill"),
+
+    /** Pixel-style hotseat: a row of app icons above a full-width search bar. */
+    PIXEL("Pixel"),
 }
 
 enum class HomeStyle(val label: String) {
@@ -468,7 +471,7 @@ class SettingsStore(private val context: Context) {
 
     /**
      * One-tap Pixel look: wallpaper colors, themed icons, Google Sans, an At a Glance header,
-     * a uniform icon grid on Home, a search pill dock, a grid drawer and suggested apps.
+     * a uniform icon grid on Home, an app-row dock, a grid drawer and suggested apps.
      * The saved Home tiles, dark mode and workspace mode stay as they are.
      */
     suspend fun applyPixelPreset() {
@@ -486,7 +489,7 @@ class SettingsStore(private val context: Context) {
             it[Keys.SHOW_GLANCE_BATTERY] = true
             it[Keys.SHOW_GLANCE_ALARM] = true
             it[Keys.SHOW_DOCK] = true
-            it[Keys.DOCK_STYLE] = DockStyle.MINIMAL_SEARCH.name
+            it[Keys.DOCK_STYLE] = DockStyle.PIXEL.name
             it[Keys.SHOW_DOCK_MODE_BUTTON] = false
             it[Keys.SHOW_SUGGESTED_APPS] = true
             it[Keys.DRAWER_LAYOUT] = DrawerLayout.GRID.name

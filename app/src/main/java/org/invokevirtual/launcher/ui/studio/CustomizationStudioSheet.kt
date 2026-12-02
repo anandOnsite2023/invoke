@@ -307,7 +307,7 @@ internal fun CustomizationStudioContent(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "Icon grid, At a Glance, search pill, themed icons & Google Sans",
+                                    text = "Icon grid, At a Glance, app dock, themed icons & Google Sans",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
                                     maxLines = 2,
@@ -990,7 +990,7 @@ internal fun CustomizationStudioContent(
                                     onCheckedChange = actions.onToggleShowDockModeButton,
                                 )
 
-                                if (settings.dockStyle == DockStyle.TOOLBAR) {
+                                if (settings.dockStyle != DockStyle.MINIMAL_SEARCH) {
                                     Surface(
                                         shape = RoundedCornerShape(20.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
