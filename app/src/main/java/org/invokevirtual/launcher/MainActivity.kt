@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
                     homeCanvasStore = container.homeCanvasStore,
                     quickContactsStore = container.quickContactsStore,
                     settingsStore = container.settingsStore,
+                    appUsageStore = container.appUsageStore,
                 ),
             )
             val invokeUiState by invokeViewModel.uiState.collectAsStateWithLifecycle()
@@ -254,6 +255,19 @@ class MainActivity : ComponentActivity() {
                     },
                     onSelectBadgeStyle = { style ->
                         scope.launch { container.settingsStore.setBadgeStyle(style) }
+                    },
+                    onSelectDrawerLayout = { layout ->
+                        scope.launch { container.settingsStore.setDrawerLayout(layout) }
+                    },
+                    onToggleSuggestedApps = { enabled ->
+                        scope.launch {
+                            container.settingsStore.setShowSuggestedApps(enabled)
+                            // Turning suggestions off also forgets the launch history behind them.
+                            if (!enabled) container.appUsageStore.clear()
+                        }
+                    },
+                    onApplyPixelPreset = {
+                        scope.launch { container.settingsStore.applyPixelPreset() }
                     },
                     onRequestSetDefaultLauncher = onRequestSetDefaultLauncher,
                 )
@@ -589,6 +603,9 @@ class MainActivity : ComponentActivity() {
                                 sourceBounds = bounds,
                                 sourceView = window?.decorView,
                             )
+                            if (settings.showSuggestedApps && !app.isPrivateSpace) {
+                                scope.launch { container.appUsageStore.recordLaunch(app.key) }
+                            }
                         },
                         onLaunchShortcut = { pkg, shortcutId, userSerial, bounds ->
                             container.appCatalog.startShortcutById(

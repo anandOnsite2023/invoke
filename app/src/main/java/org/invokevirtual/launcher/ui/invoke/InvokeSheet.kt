@@ -15,6 +15,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -37,8 +38,10 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -87,6 +90,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -151,6 +155,7 @@ fun InvokeSheet(
     showQuickPeople: Boolean = true,
     drawerTransparency: Float = 0f,
     bottomSearchBar: Boolean = false,
+    drawerGrid: Boolean = false,
 ) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -175,6 +180,7 @@ fun InvokeSheet(
             showQuickPeople = showQuickPeople,
             drawerTransparency = clampedTransparency,
             bottomSearchBar = bottomSearchBar,
+            drawerGrid = drawerGrid,
             appCatalog = appCatalog,
             onQueryChange = onQueryChange,
             onClearQuery = onClearQuery,
@@ -213,6 +219,7 @@ internal fun InvokeSheetContent(
     showQuickPeople: Boolean = true,
     drawerTransparency: Float = 0f,
     bottomSearchBar: Boolean = false,
+    drawerGrid: Boolean = false,
 ) {
     val cardAlpha = (1f - drawerTransparency.coerceIn(0f, 1f) * 0.65f).coerceIn(0.35f, 1f)
     val context = LocalContext.current
@@ -265,25 +272,42 @@ internal fun InvokeSheetContent(
         uiState.quickContacts.isEmpty() -> 1
         else -> 1 + uiState.quickContacts.size
     }
+    val showSuggestedInBrowse = !uiState.isSearching &&
+        uiState.activeFilter == InvokeFilter.ALL &&
+        uiState.suggestedApps.isNotEmpty()
+    val browseSuggestedItemCount = if (showSuggestedInBrowse) 1 else 0
     val showPinnedSectionInBrowse = !uiState.isSearching &&
             uiState.activeFilter == InvokeFilter.ALL &&
             uiState.pinnedDrawerApps.isNotEmpty()
-    val browsePinnedItemCount = if (showPinnedSectionInBrowse) {
-        1 + uiState.pinnedDrawerApps.size
-    } else {
-        0
+    val gridColumns = drawerGridColumns(
+        with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp().value },
+    )
+    val browsePinnedItemCount = when {
+        !showPinnedSectionInBrowse -> 0
+        drawerGrid -> 1 + gridRowCount(uiState.pinnedDrawerApps.size, gridColumns)
+        else -> 1 + uiState.pinnedDrawerApps.size
     }
+    val gridBrowseApps = remember(uiState.sections) { uiState.sections.flatMap { it.apps } }
 
     val sectionStartIndices = remember(
         uiState.sections,
+        browseSuggestedItemCount,
         browseQuickPeopleItemCount,
         browsePinnedItemCount,
+        drawerGrid,
+        gridColumns,
     ) {
-        buildMap {
-            var itemIndex = browseQuickPeopleItemCount + browsePinnedItemCount
-            for (section in uiState.sections) {
-                put(section.letter, itemIndex)
-                itemIndex += 1 + section.apps.size
+        val firstAppItem = browseSuggestedItemCount + browseQuickPeopleItemCount + browsePinnedItemCount
+        if (drawerGrid) {
+            gridLetterRows(uiState.sections.map { it.letter to it.apps.size }, gridColumns)
+                .mapValues { firstAppItem + it.value }
+        } else {
+            buildMap {
+                var itemIndex = firstAppItem
+                for (section in uiState.sections) {
+                    put(section.letter, itemIndex)
+                    itemIndex += 1 + section.apps.size
+                }
             }
         }
     }
@@ -680,6 +704,20 @@ internal fun InvokeSheetContent(
                         }
                     }
                 } else {
+                    if (showSuggestedInBrowse) {
+                        item(key = "suggested_apps") {
+                            SuggestedAppsRow(
+                                apps = uiState.suggestedApps,
+                                cardAlpha = cardAlpha,
+                                iconStyle = iconStyle,
+                                appCatalog = appCatalog,
+                                onLaunchApp = onLaunchApp,
+                                onLongPressApp = onLongPressApp,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                        }
+                    }
+
                     if (showQuickPeopleInBrowse) {
                         if (uiState.quickContacts.isEmpty()) {
                             item(key = "quick_people_banner") {
@@ -733,7 +771,17 @@ internal fun InvokeSheetContent(
                                     modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
                                 )
                             }
-                            itemsIndexed(
+                            if (drawerGrid) {
+                                appGridRows(
+                                    apps = uiState.pinnedDrawerApps,
+                                    columns = gridColumns,
+                                    keyPrefix = "filter_pinned_grid",
+                                    iconStyle = iconStyle,
+                                    appCatalog = appCatalog,
+                                    onLaunchApp = onLaunchApp,
+                                    onLongPressApp = onLongPressApp,
+                                )
+                            } else itemsIndexed(
                                 items = uiState.pinnedDrawerApps,
                                 key = { _, app ->
                                     "filter_pinned_${app.key.packageName}/${app.key.className}/${app.key.userSerial}"
@@ -762,7 +810,17 @@ internal fun InvokeSheetContent(
                                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                                 )
                             }
-                            itemsIndexed(
+                            if (drawerGrid) {
+                                appGridRows(
+                                    apps = uiState.pinnedDrawerApps,
+                                    columns = gridColumns,
+                                    keyPrefix = "pinned_grid",
+                                    iconStyle = iconStyle,
+                                    appCatalog = appCatalog,
+                                    onLaunchApp = onLaunchApp,
+                                    onLongPressApp = onLongPressApp,
+                                )
+                            } else itemsIndexed(
                                 items = uiState.pinnedDrawerApps,
                                 key = { _, app ->
                                     "pinned_${app.key.packageName}/${app.key.className}/${app.key.userSerial}"
@@ -783,7 +841,17 @@ internal fun InvokeSheetContent(
                             }
                         }
 
-                        uiState.sections.forEach { section ->
+                        if (drawerGrid) {
+                            appGridRows(
+                                apps = gridBrowseApps,
+                                columns = gridColumns,
+                                keyPrefix = "all_grid",
+                                iconStyle = iconStyle,
+                                appCatalog = appCatalog,
+                                onLaunchApp = onLaunchApp,
+                                onLongPressApp = onLongPressApp,
+                            )
+                        } else uiState.sections.forEach { section ->
                             item(key = "header_${section.letter}") {
                                 LetterSectionHeader(
                                     letter = section.letter,
@@ -1204,6 +1272,179 @@ private fun InvokeAppRow(
             )
         },
     )
+}
+
+/** Pixel-style row of the most used apps; empty slots keep the columns aligned. */
+@Composable
+private fun SuggestedAppsRow(
+    apps: List<InstalledApp>,
+    cardAlpha: Float,
+    iconStyle: IconStyle,
+    appCatalog: AppCatalog?,
+    onLaunchApp: (InstalledApp) -> Unit,
+    onLongPressApp: (InstalledApp) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = cardAlpha),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+        ) {
+            repeat(InvokeViewModel.SUGGESTED_APP_COUNT) { slot ->
+                val app = apps.getOrNull(slot)
+                if (app == null) {
+                    Spacer(modifier = Modifier.weight(1f))
+                } else {
+                    DrawerAppCell(
+                        app = app,
+                        iconStyle = iconStyle,
+                        appCatalog = appCatalog,
+                        onClick = { onLaunchApp(app) },
+                        onLongClick = { onLongPressApp(app) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal fun drawerGridColumns(widthDp: Float): Int = when {
+    widthDp >= 600f -> 6
+    widthDp >= 480f -> 5
+    else -> 4
+}
+
+internal fun gridRowCount(appCount: Int, columns: Int): Int = (appCount + columns - 1) / columns
+
+/**
+ * Row holding each letter's first app when the sections flow into one continuous grid.
+ * [sectionSizes] pairs each letter with its app count, in drawer order.
+ */
+internal fun gridLetterRows(sectionSizes: List<Pair<Char, Int>>, columns: Int): Map<Char, Int> = buildMap {
+    var appIndex = 0
+    for ((letter, appCount) in sectionSizes) {
+        put(letter, appIndex / columns)
+        appIndex += appCount
+    }
+}
+
+/** Emits [apps] as grid rows, one lazy item per row so only visible rows are composed. */
+private fun LazyListScope.appGridRows(
+    apps: List<InstalledApp>,
+    columns: Int,
+    keyPrefix: String,
+    iconStyle: IconStyle,
+    appCatalog: AppCatalog?,
+    onLaunchApp: (InstalledApp) -> Unit,
+    onLongPressApp: (InstalledApp) -> Unit,
+) {
+    val rows = apps.chunked(columns)
+    itemsIndexed(
+        items = rows,
+        key = { index, _ -> "${keyPrefix}_$index" },
+        contentType = { _, _ -> "app_grid_row" },
+    ) { _, rowApps ->
+        Row(modifier = Modifier.fillMaxWidth()) {
+            repeat(columns) { slot ->
+                val app = rowApps.getOrNull(slot)
+                if (app == null) {
+                    Spacer(modifier = Modifier.weight(1f))
+                } else {
+                    DrawerAppCell(
+                        app = app,
+                        iconStyle = iconStyle,
+                        appCatalog = appCatalog,
+                        onClick = { onLaunchApp(app) },
+                        onLongClick = { onLongPressApp(app) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A round icon with its label beneath, as in the Pixel drawer. */
+@Composable
+private fun DrawerAppCell(
+    app: InstalledApp,
+    iconStyle: IconStyle,
+    appCatalog: AppCatalog?,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val iconAsset by produceState<AppIconAsset?>(initialValue = null, app, appCatalog) {
+        value = appCatalog?.loadIcon(app)
+    }
+    val asset = iconAsset
+    val showFullColor = asset != null && (iconStyle == IconStyle.FULL_COLOR || asset.monochrome == null)
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                },
+            )
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("App actions for ${app.label}") {
+                        onLongClick()
+                        true
+                    },
+                )
+            }
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        NotificationBadgeBox(apps = listOf(app.key), iconSize = 56.dp) {
+            if (asset != null && showFullColor) {
+                Image(
+                    bitmap = asset.fullColor,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TileIconGlyph(
+                        iconAsset = asset,
+                        fallbackGlyph = InvokeIcons.Apps,
+                        iconStyle = iconStyle,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            }
+        }
+        Text(
+            text = app.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
 @Composable

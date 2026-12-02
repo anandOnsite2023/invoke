@@ -94,6 +94,7 @@ import org.invokevirtual.launcher.data.CanvasBlock
 import org.invokevirtual.launcher.data.DarkMode
 import org.invokevirtual.launcher.data.FolderLayoutMode
 import org.invokevirtual.launcher.data.HomeCanvasState
+import org.invokevirtual.launcher.data.DrawerLayout
 import org.invokevirtual.launcher.data.LauncherSettings
 import org.invokevirtual.launcher.data.QuickContact
 import org.invokevirtual.launcher.data.TileShapePreset
@@ -1120,6 +1121,7 @@ fun HomeCanvas(
             showQuickPeople = settings.showQuickPeople,
             drawerTransparency = settings.drawerTransparency,
             bottomSearchBar = settings.bottomSearchBar,
+            drawerGrid = settings.drawerLayout == DrawerLayout.GRID,
             appCatalog = appCatalog,
             onQueryChange = onInvokeQueryChange,
             onClearQuery = onInvokeClearQuery,

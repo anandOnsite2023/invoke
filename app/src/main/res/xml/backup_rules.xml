@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?><!--
    Auto Backup rules for devices older than API 31.
-   Quick People holds names and phone numbers, so it stays out of backups;
-   layout and settings are still backed up.
+   Quick People holds names and phone numbers, and app usage is a launch history,
+   so both stay out of backups; layout and settings are still backed up.
 -->
 <full-backup-content>
     <exclude domain="file" path="datastore/invoke_quick_contacts.preferences_pb" />
+    <exclude domain="file" path="datastore/invoke_app_usage.preferences_pb" />
 </full-backup-content>

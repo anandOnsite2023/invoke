@@ -88,6 +88,7 @@ import org.invokevirtual.launcher.data.ClockSize
 import org.invokevirtual.launcher.data.ClockStyle
 import org.invokevirtual.launcher.data.DarkMode
 import org.invokevirtual.launcher.data.DockStyle
+import org.invokevirtual.launcher.data.DrawerLayout
 import org.invokevirtual.launcher.data.ExpressivePalette
 import org.invokevirtual.launcher.data.IconStyle
 import org.invokevirtual.launcher.data.LauncherFontPreset
@@ -146,6 +147,9 @@ data class StudioActions(
     val onToggleBottomSearchBar: (Boolean) -> Unit = {},
     val onToggleDoubleTapToSleep: (Boolean) -> Unit = {},
     val onSelectBadgeStyle: (BadgeStyle) -> Unit = {},
+    val onToggleSuggestedApps: (Boolean) -> Unit = {},
+    val onSelectDrawerLayout: (DrawerLayout) -> Unit = {},
+    val onApplyPixelPreset: () -> Unit = {},
     val onRequestSetDefaultLauncher: () -> Unit = {},
 )
 
@@ -259,6 +263,57 @@ internal fun CustomizationStudioContent(
                     }
 
                     LiveStudioPreviewBanner(settings = settings)
+
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .clickable(role = Role.Button) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                actions.onApplyPixelPreset()
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.tertiary),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = InvokeIcons.Spark,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onTertiary,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Apply Pixel Look",
+                                    style = MaterialTheme.typography.titleMediumEmphasized,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "At a Glance, search pill, grid drawer, themed icons & Google Sans",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
 
                     if (!DefaultLauncherHelper.isDefaultLauncher(context)) {
                         Surface(
@@ -858,15 +913,20 @@ internal fun CustomizationStudioContent(
 
             item(key = "typography_pairings") {
                 StudioSection(title = "Font Pairing") {
-                    ConnectedToggleSelector(
-                        options = LauncherFontPreset.entries,
-                        selected = settings.fontPreset,
-                        labelOf = { it.displayName },
-                        onSelect = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            actions.onSelectFontPreset(it)
-                        },
-                    )
+                    // Rows of three keep the longer names from being cut off.
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LauncherFontPreset.entries.chunked(3).forEach { rowPresets ->
+                            ConnectedToggleSelector(
+                                options = rowPresets,
+                                selected = settings.fontPreset,
+                                labelOf = { it.displayName },
+                                onSelect = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    actions.onSelectFontPreset(it)
+                                },
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1007,23 +1067,39 @@ internal fun CustomizationStudioContent(
                 }
                 val percent = (transparencyDraft * 100f).toInt().coerceIn(0, 100)
                 StudioSection(title = "App Drawer") {
+                    ConnectedToggleSelector(
+                        options = DrawerLayout.entries,
+                        selected = settings.drawerLayout,
+                        labelOf = { it.label },
+                        onSelect = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            actions.onSelectDrawerLayout(it)
+                        },
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         StudioSwitchRow(
                             title = "Bottom Search Bar",
                             subtitle = "Place search bar at bottom with results growing upward",
                             checked = settings.bottomSearchBar,
-                            shape = InvokeShapes.segmentedItemShape(0, 3),
+                            shape = InvokeShapes.segmentedItemShape(0, 4),
                             onCheckedChange = actions.onToggleBottomSearchBar,
+                        )
+                        StudioSwitchRow(
+                            title = "Suggested Apps",
+                            subtitle = "Most-used apps atop the drawer · counted on device, off clears it",
+                            checked = settings.showSuggestedApps,
+                            shape = InvokeShapes.segmentedItemShape(1, 4),
+                            onCheckedChange = actions.onToggleSuggestedApps,
                         )
                         StudioSwitchRow(
                             title = "Quick People",
                             subtitle = "Show 1-tap call & text favorites in the drawer",
                             checked = settings.showQuickPeople,
-                            shape = InvokeShapes.segmentedItemShape(1, 3),
+                            shape = InvokeShapes.segmentedItemShape(2, 4),
                             onCheckedChange = actions.onToggleShowQuickPeople,
                         )
                         Surface(
-                            shape = InvokeShapes.segmentedItemShape(2, 3),
+                            shape = InvokeShapes.segmentedItemShape(3, 4),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -1406,6 +1482,15 @@ private fun LiveStudioPreviewBanner(settings: LauncherSettings) {
                                     fontFeatureSettings = "tnum",
                                 ),
                                 color = accentColor,
+                            )
+                        }
+                        ClockStyle.AT_A_GLANCE -> {
+                            Text(
+                                text = "Mon, Nov 23",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = previewClockFamily,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }

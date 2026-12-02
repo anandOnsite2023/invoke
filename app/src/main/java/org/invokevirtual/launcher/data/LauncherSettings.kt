@@ -35,6 +35,9 @@ enum class ClockStyle(val label: String) {
     KINETIC_SPLIT("Kinetic"),
     SHAPE_DIAL("Dial"),
     MINIMAL_INLINE("Inline"),
+
+    /** Pixel-style header: the date as the headline, with alarm and battery beneath it. */
+    AT_A_GLANCE("Glance"),
 }
 
 enum class ClockSize(val label: String, val scale: Float) {
@@ -51,6 +54,13 @@ enum class ClockAlignment(val label: String) {
 enum class DockStyle(val label: String) {
     TOOLBAR("Toolbar"),
     MINIMAL_SEARCH("Search Pill"),
+}
+
+enum class DrawerLayout(val label: String) {
+    LIST("List"),
+
+    /** Pixel-style: one continuous A-Z grid of icons with labels beneath. */
+    GRID("Grid"),
 }
 
 enum class BadgeStyle(val label: String) {
@@ -95,6 +105,15 @@ enum class LauncherFontPreset(
         headlineFontName = "Space Grotesk",
         bodyFontName = "Plus Jakarta Sans",
         pairingSummary = "Roboto Flex · Space Grotesk · Jakarta",
+    ),
+
+    /** One family for every role, the way Pixel uses Google Sans. */
+    PIXEL_SANS(
+        displayName = "Pixel",
+        clockFontName = "Google Sans Flex",
+        headlineFontName = "Google Sans Flex",
+        bodyFontName = "Google Sans Flex",
+        pairingSummary = "Google Sans Flex · all text",
     ),
 }
 
@@ -146,6 +165,8 @@ data class LauncherSettings(
     val bottomSearchBar: Boolean = false,
     val doubleTapToSleep: Boolean = false,
     val badgeStyle: BadgeStyle = BadgeStyle.OFF,
+    val showSuggestedApps: Boolean = true,
+    val drawerLayout: DrawerLayout = DrawerLayout.LIST,
 ) {
     /** Night OLED mode forces true-black dark surfaces without mutating the user's daytime preference. */
     val effectiveAmoledBlack: Boolean
@@ -191,6 +212,8 @@ class SettingsStore(private val context: Context) {
         val BOTTOM_SEARCH_BAR = booleanPreferencesKey("bottom_search_bar")
         val DOUBLE_TAP_TO_SLEEP = booleanPreferencesKey("double_tap_to_sleep")
         val BADGE_STYLE = stringPreferencesKey("badge_style")
+        val SHOW_SUGGESTED_APPS = booleanPreferencesKey("show_suggested_apps")
+        val DRAWER_LAYOUT = stringPreferencesKey("drawer_layout")
     }
 
     val settings: Flow<LauncherSettings> = context.launcherDataStore.data.map { prefs ->
@@ -253,6 +276,10 @@ class SettingsStore(private val context: Context) {
             badgeStyle = prefs[Keys.BADGE_STYLE]
                 ?.let { runCatching { BadgeStyle.valueOf(it) }.getOrNull() }
                 ?: BadgeStyle.OFF,
+            showSuggestedApps = prefs[Keys.SHOW_SUGGESTED_APPS] ?: true,
+            drawerLayout = prefs[Keys.DRAWER_LAYOUT]
+                ?.let { runCatching { DrawerLayout.valueOf(it) }.getOrNull() }
+                ?: DrawerLayout.LIST,
         )
     }
 
@@ -412,6 +439,41 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setBadgeStyle(style: BadgeStyle) {
         context.launcherDataStore.edit { it[Keys.BADGE_STYLE] = style.name }
+    }
+
+    suspend fun setDrawerLayout(layout: DrawerLayout) {
+        context.launcherDataStore.edit { it[Keys.DRAWER_LAYOUT] = layout.name }
+    }
+
+    suspend fun setShowSuggestedApps(enabled: Boolean) {
+        context.launcherDataStore.edit { it[Keys.SHOW_SUGGESTED_APPS] = enabled }
+    }
+
+    /**
+     * One-tap Pixel look: wallpaper colors, themed icons, Google Sans, an At a Glance header,
+     * a search pill dock, a grid drawer and suggested apps. Home layout, dark mode and workspace
+     * mode stay as they are.
+     */
+    suspend fun applyPixelPreset() {
+        context.launcherDataStore.edit {
+            it[Keys.DYNAMIC_COLOR] = true
+            it.remove(Keys.CUSTOM_SEED_ARGB)
+            it[Keys.ICON_STYLE] = IconStyle.THEMED_MONOCHROME.name
+            it[Keys.FONT_PRESET] = LauncherFontPreset.PIXEL_SANS.name
+            it[Keys.SHOW_LABELS] = true
+            it[Keys.SHOW_CLOCK] = true
+            it[Keys.CLOCK_STYLE] = ClockStyle.AT_A_GLANCE.name
+            it[Keys.CLOCK_SIZE] = ClockSize.STANDARD.name
+            it[Keys.CLOCK_ALIGNMENT] = ClockAlignment.START.name
+            it[Keys.SHOW_CLOCK_MODE_BADGE] = false
+            it[Keys.SHOW_GLANCE_BATTERY] = true
+            it[Keys.SHOW_GLANCE_ALARM] = true
+            it[Keys.SHOW_DOCK] = true
+            it[Keys.DOCK_STYLE] = DockStyle.MINIMAL_SEARCH.name
+            it[Keys.SHOW_DOCK_MODE_BUTTON] = false
+            it[Keys.SHOW_SUGGESTED_APPS] = true
+            it[Keys.DRAWER_LAYOUT] = DrawerLayout.GRID.name
+        }
     }
 
     suspend fun setPalette(palette: ExpressivePalette) {

@@ -15,7 +15,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.invokevirtual.launcher.data.AppUsageStore
 import org.invokevirtual.launcher.data.HomeCanvasState
+import org.invokevirtual.launcher.data.AppUsage
 import org.invokevirtual.launcher.data.HomeCanvasStore
 import org.invokevirtual.launcher.data.QuickContact
 import org.invokevirtual.launcher.data.QuickContactsStore
@@ -43,6 +45,7 @@ data class InvokeUiState(
     val sections: List<LetterSection> = emptyList(),
     val pinnedDrawerApps: List<InstalledApp> = emptyList(),
     val pinnedDrawerKeys: Set<AppKey> = emptySet(),
+    val suggestedApps: List<InstalledApp> = emptyList(),
     val matchingShortcuts: List<AppShortcutItem> = emptyList(),
     val quickContacts: List<QuickContact> = emptyList(),
     val matchingContacts: List<QuickContact> = emptyList(),
@@ -65,6 +68,7 @@ class InvokeViewModel(
     homeCanvasStore: HomeCanvasStore,
     private val quickContactsStore: QuickContactsStore,
     settingsStore: SettingsStore,
+    appUsageStore: AppUsageStore,
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -81,6 +85,12 @@ class InvokeViewModel(
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val appUsageFlow = combine(
+        appUsageStore.usage,
+        settingsStore.settings.map { it.showSuggestedApps }.distinctUntilChanged(),
+    ) { usage, enabled -> if (enabled) usage else emptyList() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val uiState: StateFlow<InvokeUiState> = combine(
         _query,
         _filter,
@@ -90,6 +100,7 @@ class InvokeViewModel(
         appCatalog.privateSpace,
         quickContactsStore.contacts,
         pinnedDrawerKeysFlow,
+        appUsageFlow,
     ) { values ->
         val query = values[0] as String
         val requestedFilter = values[1] as InvokeFilter
@@ -105,9 +116,15 @@ class InvokeViewModel(
         @Suppress("UNCHECKED_CAST")
         val pinnedDrawerOrder = values[7] as List<AppKey>
 
+        @Suppress("UNCHECKED_CAST")
+        val appUsage = values[8] as List<AppUsage>
+
         val appsByKey = allApps.associateBy { it.key }
         val pinnedDrawerApps = pinnedDrawerOrder.mapNotNull { appsByKey[it] }
         val pinnedDrawerKeys = pinnedDrawerApps.map { it.key }.toSet()
+        // allApps never holds Private Space apps, so they cannot surface here while locked.
+        val suggestedApps = AppUsageStore.suggest(appUsage, appsByKey.keys, SUGGESTED_APP_COUNT)
+            .mapNotNull { appsByKey[it] }
 
         val hasWorkApps = allApps.any { it.isWorkProfile }
         val activeFilter = if (requestedFilter == InvokeFilter.WORK && !hasWorkApps) {
@@ -150,6 +167,7 @@ class InvokeViewModel(
             sections = sections,
             pinnedDrawerApps = pinnedDrawerApps,
             pinnedDrawerKeys = pinnedDrawerKeys,
+            suggestedApps = suggestedApps,
             matchingShortcuts = if (isSearching) shortcuts else emptyList(),
             quickContacts = quickContacts,
             matchingContacts = matchingContacts,
@@ -194,9 +212,20 @@ class InvokeViewModel(
         private val homeCanvasStore: HomeCanvasStore,
         private val quickContactsStore: QuickContactsStore,
         private val settingsStore: SettingsStore,
+        private val appUsageStore: AppUsageStore,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            InvokeViewModel(appCatalog, homeCanvasStore, quickContactsStore, settingsStore) as T
+            InvokeViewModel(
+                appCatalog,
+                homeCanvasStore,
+                quickContactsStore,
+                settingsStore,
+                appUsageStore,
+            ) as T
+    }
+
+    companion object {
+        const val SUGGESTED_APP_COUNT = 4
     }
 }

@@ -171,8 +171,12 @@ fun TimepieceMonument(
     val emblemShape = settings.clockShape.toContainerShape(isHero = true)
     val showAmPm = !settings.clock24Hour && settings.showClockAmPm
 
-    val showGlancePill = settings.showGlanceBattery ||
-        (settings.showGlanceAlarm && systemGlance.nextAlarmLabel != null)
+    // The Glance face carries alarm and battery itself, so the pill below would repeat them.
+    val glanceInFace = settings.showClock && settings.clockStyle == ClockStyle.AT_A_GLANCE
+    val showGlancePill = !glanceInFace && (
+        settings.showGlanceBattery ||
+            (settings.showGlanceAlarm && systemGlance.nextAlarmLabel != null)
+        )
     val showGlanceRow = showGlancePill || settings.showClockModeBadge
 
     if (!settings.showClock && !showGlanceRow) return
@@ -244,6 +248,16 @@ fun TimepieceMonument(
                         showDate = settings.showClockDate,
                         onClockClick = onClockClick,
                     )
+
+                    ClockStyle.AT_A_GLANCE -> AtAGlanceClockFace(
+                        clock = clock,
+                        glance = systemGlance,
+                        scale = settings.clockSize.scale,
+                        alignment = settings.clockAlignment,
+                        showBattery = settings.showGlanceBattery,
+                        showAlarm = settings.showGlanceAlarm,
+                        onClockClick = onClockClick,
+                    )
                 }
             }
         }
@@ -252,8 +266,8 @@ fun TimepieceMonument(
             LiveGlanceBar(
                 workspaceMode = settings.workspaceMode,
                 glance = systemGlance,
-                showBattery = settings.showGlanceBattery,
-                showAlarm = settings.showGlanceAlarm,
+                showBattery = settings.showGlanceBattery && !glanceInFace,
+                showAlarm = settings.showGlanceAlarm && !glanceInFace,
                 showModeSwitcher = settings.showClockModeBadge,
                 onSelectMode = onSelectMode,
                 onOpenCustomize = onOpenCustomize,
@@ -853,6 +867,89 @@ private fun MinimalInlineClockFace(
     }
 }
 
+/**
+ * Pixel-style At a Glance: the date is the headline and there is no time, since the status bar
+ * already shows it. Alarm and battery sit on a quiet second line.
+ */
+@Composable
+private fun AtAGlanceClockFace(
+    clock: ClockSnapshot,
+    glance: LiveSystemGlance,
+    scale: Float,
+    alignment: ClockAlignment,
+    showBattery: Boolean,
+    showAlarm: Boolean,
+    onClockClick: () -> Unit,
+) {
+    val alarmText = if (showAlarm) glance.nextAlarmLabel else null
+    val summary = glanceSummary(glance, showBattery, alarmText)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            // A small radius: the date starts flush left, and a rounder corner would cut into it.
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClockClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = if (alignment == ClockAlignment.CENTER) Alignment.CenterHorizontally else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = "${clock.dayOfWeek}, ${clock.dateLine}",
+            // A display style, so the date follows the clock font like every other face.
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontWeight = FontWeight.Normal,
+                fontSize = (28f * scale).sp,
+                lineHeight = (34f * scale).sp,
+                letterSpacing = 0.sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (summary != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = when {
+                        showBattery && glance.isCharging -> InvokeIcons.ShortcutBolt
+                        alarmText != null -> InvokeIcons.Alarm
+                        else -> InvokeIcons.Battery
+                    },
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** One line for the enabled glance signals, or null when there is nothing to show. */
+internal fun glanceSummary(
+    glance: LiveSystemGlance,
+    showBattery: Boolean,
+    alarmText: String?,
+): String? = when {
+    showBattery && glance.isCharging && alarmText != null ->
+        "$alarmText · Charging ${glance.batteryPercent}%"
+    showBattery && glance.isCharging -> "Charging · ${glance.batteryPercent}%"
+    showBattery && alarmText != null -> "$alarmText · ${glance.batteryPercent}%"
+    alarmText != null -> alarmText
+    showBattery -> "${glance.batteryPercent}% battery"
+    else -> null
+}
+
 @Composable
 private fun LiveGlanceBar(
     workspaceMode: WorkspaceMode,
@@ -913,16 +1010,7 @@ private fun LiveGlanceBar(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        val primaryText = when {
-                            showBattery && glance.isCharging && alarmText != null ->
-                                "$alarmText · Charging ${glance.batteryPercent}%"
-                            showBattery && glance.isCharging ->
-                                "Charging · ${glance.batteryPercent}%"
-                            showBattery && alarmText != null ->
-                                "$alarmText · ${glance.batteryPercent}%"
-                            alarmText != null -> alarmText
-                            else -> "${glance.batteryPercent}% battery"
-                        }
+                        val primaryText = glanceSummary(glance, showBattery, alarmText).orEmpty()
                         Text(
                             text = primaryText,
                             style = MaterialTheme.typography.labelLargeEmphasized,

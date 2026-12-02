@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?><!--
    Backup rules for API 31 and later.
-   Quick People holds names and phone numbers, so it never goes to cloud backup.
-   A direct device-to-device transfer still carries it, since that data never leaves the user's hands.
+   Quick People holds names and phone numbers, and app usage is a launch history,
+   so neither goes to cloud backup.
+   A direct device-to-device transfer still carries them, since that data never leaves the user's hands.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="datastore/invoke_quick_contacts.preferences_pb" />
+        <exclude domain="file" path="datastore/invoke_app_usage.preferences_pb" />
     </cloud-backup>
 </data-extraction-rules>
