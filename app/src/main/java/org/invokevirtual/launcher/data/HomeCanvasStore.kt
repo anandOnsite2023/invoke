@@ -373,6 +373,47 @@ sealed interface CanvasBlock {
     }
 }
 
+/**
+ * How a block is drawn in the Pixel Grid home style: every icon becomes the same round 1×1 cell.
+ * Only the drawing changes; the saved size, shape and color come back when the style is Bento again.
+ * Widgets and spacers keep their own size.
+ */
+internal fun CanvasBlock.asPixelGridCell(): CanvasBlock = when (this) {
+    is CanvasBlock.AppTile -> copy(
+        span = TileSpan.COMPACT,
+        shape = TileShapePreset.CIRCLE,
+        tone = TileTone.PRIMARY,
+        customBgArgb = null,
+        customColumns = null,
+        customHeightDp = null,
+    )
+    is CanvasBlock.ShortcutTile -> copy(
+        span = TileSpan.COMPACT,
+        shape = TileShapePreset.CIRCLE,
+        tone = TileTone.PRIMARY,
+        customBgArgb = null,
+        customColumns = null,
+        customHeightDp = null,
+    )
+    is CanvasBlock.ContactTile -> copy(
+        span = TileSpan.COMPACT,
+        shape = TileShapePreset.CIRCLE,
+        tone = TileTone.PRIMARY,
+        customBgArgb = null,
+        customColumns = null,
+        customHeightDp = null,
+    )
+    is CanvasBlock.FolderTile -> copy(
+        span = TileSpan.COMPACT,
+        shape = TileShapePreset.CIRCLE,
+        tone = TileTone.PRIMARY,
+        customBgArgb = null,
+        customColumns = null,
+        customHeightDp = null,
+    )
+    is CanvasBlock.WidgetBlock, is CanvasBlock.SpacerBlock -> this
+}
+
 @Immutable
 data class HomeCanvasState(
     val blocks: List<CanvasBlock> = emptyList(),

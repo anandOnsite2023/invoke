@@ -56,6 +56,14 @@ enum class DockStyle(val label: String) {
     MINIMAL_SEARCH("Search Pill"),
 }
 
+enum class HomeStyle(val label: String) {
+    /** Tiles keep their own size, shape and color. */
+    BENTO("Bento"),
+
+    /** Pixel-style: every icon is the same round 1×1 cell with its label beneath. */
+    PIXEL_GRID("Pixel Grid"),
+}
+
 enum class DrawerLayout(val label: String) {
     LIST("List"),
 
@@ -167,6 +175,7 @@ data class LauncherSettings(
     val badgeStyle: BadgeStyle = BadgeStyle.OFF,
     val showSuggestedApps: Boolean = true,
     val drawerLayout: DrawerLayout = DrawerLayout.LIST,
+    val homeStyle: HomeStyle = HomeStyle.BENTO,
 ) {
     /** Night OLED mode forces true-black dark surfaces without mutating the user's daytime preference. */
     val effectiveAmoledBlack: Boolean
@@ -214,6 +223,7 @@ class SettingsStore(private val context: Context) {
         val BADGE_STYLE = stringPreferencesKey("badge_style")
         val SHOW_SUGGESTED_APPS = booleanPreferencesKey("show_suggested_apps")
         val DRAWER_LAYOUT = stringPreferencesKey("drawer_layout")
+        val HOME_STYLE = stringPreferencesKey("home_style")
     }
 
     val settings: Flow<LauncherSettings> = context.launcherDataStore.data.map { prefs ->
@@ -280,6 +290,9 @@ class SettingsStore(private val context: Context) {
             drawerLayout = prefs[Keys.DRAWER_LAYOUT]
                 ?.let { runCatching { DrawerLayout.valueOf(it) }.getOrNull() }
                 ?: DrawerLayout.LIST,
+            homeStyle = prefs[Keys.HOME_STYLE]
+                ?.let { runCatching { HomeStyle.valueOf(it) }.getOrNull() }
+                ?: HomeStyle.BENTO,
         )
     }
 
@@ -441,6 +454,10 @@ class SettingsStore(private val context: Context) {
         context.launcherDataStore.edit { it[Keys.BADGE_STYLE] = style.name }
     }
 
+    suspend fun setHomeStyle(style: HomeStyle) {
+        context.launcherDataStore.edit { it[Keys.HOME_STYLE] = style.name }
+    }
+
     suspend fun setDrawerLayout(layout: DrawerLayout) {
         context.launcherDataStore.edit { it[Keys.DRAWER_LAYOUT] = layout.name }
     }
@@ -451,8 +468,8 @@ class SettingsStore(private val context: Context) {
 
     /**
      * One-tap Pixel look: wallpaper colors, themed icons, Google Sans, an At a Glance header,
-     * a search pill dock, a grid drawer and suggested apps. Home layout, dark mode and workspace
-     * mode stay as they are.
+     * a uniform icon grid on Home, a search pill dock, a grid drawer and suggested apps.
+     * The saved Home tiles, dark mode and workspace mode stay as they are.
      */
     suspend fun applyPixelPreset() {
         context.launcherDataStore.edit {
@@ -473,6 +490,7 @@ class SettingsStore(private val context: Context) {
             it[Keys.SHOW_DOCK_MODE_BUTTON] = false
             it[Keys.SHOW_SUGGESTED_APPS] = true
             it[Keys.DRAWER_LAYOUT] = DrawerLayout.GRID.name
+            it[Keys.HOME_STYLE] = HomeStyle.PIXEL_GRID.name
         }
     }
 

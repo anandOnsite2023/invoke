@@ -256,6 +256,9 @@ class MainActivity : ComponentActivity() {
                     onSelectBadgeStyle = { style ->
                         scope.launch { container.settingsStore.setBadgeStyle(style) }
                     },
+                    onSelectHomeStyle = { style ->
+                        scope.launch { container.settingsStore.setHomeStyle(style) }
+                    },
                     onSelectDrawerLayout = { layout ->
                         scope.launch { container.settingsStore.setDrawerLayout(layout) }
                     },

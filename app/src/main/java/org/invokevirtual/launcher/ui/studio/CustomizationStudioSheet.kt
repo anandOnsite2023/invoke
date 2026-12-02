@@ -89,6 +89,7 @@ import org.invokevirtual.launcher.data.ClockStyle
 import org.invokevirtual.launcher.data.DarkMode
 import org.invokevirtual.launcher.data.DockStyle
 import org.invokevirtual.launcher.data.DrawerLayout
+import org.invokevirtual.launcher.data.HomeStyle
 import org.invokevirtual.launcher.data.ExpressivePalette
 import org.invokevirtual.launcher.data.IconStyle
 import org.invokevirtual.launcher.data.LauncherFontPreset
@@ -149,6 +150,7 @@ data class StudioActions(
     val onSelectBadgeStyle: (BadgeStyle) -> Unit = {},
     val onToggleSuggestedApps: (Boolean) -> Unit = {},
     val onSelectDrawerLayout: (DrawerLayout) -> Unit = {},
+    val onSelectHomeStyle: (HomeStyle) -> Unit = {},
     val onApplyPixelPreset: () -> Unit = {},
     val onRequestSetDefaultLauncher: () -> Unit = {},
 )
@@ -305,7 +307,7 @@ internal fun CustomizationStudioContent(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "At a Glance, search pill, grid drawer, themed icons & Google Sans",
+                                    text = "Icon grid, At a Glance, search pill, themed icons & Google Sans",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
                                     maxLines = 2,
@@ -653,6 +655,32 @@ internal fun CustomizationStudioContent(
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            item(key = "home_style") {
+                StudioSection(title = "Home Layout") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ConnectedToggleSelector(
+                            options = HomeStyle.entries,
+                            selected = settings.homeStyle,
+                            labelOf = { it.label },
+                            onSelect = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                actions.onSelectHomeStyle(it)
+                            },
+                        )
+                        Text(
+                            text = if (settings.homeStyle == HomeStyle.PIXEL_GRID) {
+                                "Every icon is the same round cell. Your Bento sizes, shapes and colors are kept for when you switch back."
+                            } else {
+                                "Each tile keeps its own size, shape and color."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        )
                     }
                 }
             }

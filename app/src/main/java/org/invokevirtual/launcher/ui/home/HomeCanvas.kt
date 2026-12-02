@@ -95,6 +95,8 @@ import org.invokevirtual.launcher.data.DarkMode
 import org.invokevirtual.launcher.data.FolderLayoutMode
 import org.invokevirtual.launcher.data.HomeCanvasState
 import org.invokevirtual.launcher.data.DrawerLayout
+import org.invokevirtual.launcher.data.HomeStyle
+import org.invokevirtual.launcher.data.asPixelGridCell
 import org.invokevirtual.launcher.data.LauncherSettings
 import org.invokevirtual.launcher.data.QuickContact
 import org.invokevirtual.launcher.data.TileShapePreset
@@ -218,12 +220,14 @@ fun HomeCanvas(
     val foldersList = remember(effectiveBlocks) {
         effectiveBlocks.filterIsInstance<CanvasBlock.FolderTile>()
     }
-    val visibleBlocks = remember(effectiveBlocks, settings.workspaceMode, isEditMode) {
-        if (settings.workspaceMode == WorkspaceMode.DEEP_FOCUS && !isEditMode) {
+    val isPixelGrid = settings.homeStyle == HomeStyle.PIXEL_GRID
+    val visibleBlocks = remember(effectiveBlocks, settings.workspaceMode, isEditMode, isPixelGrid) {
+        val shown = if (settings.workspaceMode == WorkspaceMode.DEEP_FOCUS && !isEditMode) {
             effectiveBlocks.take(4)
         } else {
             effectiveBlocks
         }
+        if (isPixelGrid) shown.map { it.asPixelGridCell() } else shown
     }
 
     var previousBlockIds by remember { mutableStateOf(effectiveBlocks.map { it.id }.toSet()) }
@@ -592,7 +596,11 @@ fun HomeCanvas(
                                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         )
                                         Text(
-                                            text = "Tap any item to change size, shape, color, or position",
+                                            text = if (isPixelGrid) {
+                                                "Pixel Grid keeps icons one size and shape · tap to move or remove"
+                                            } else {
+                                                "Tap any item to change size, shape, color, or position"
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f),
                                             maxLines = 1,
