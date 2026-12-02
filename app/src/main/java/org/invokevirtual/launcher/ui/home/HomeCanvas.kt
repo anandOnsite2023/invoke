@@ -96,6 +96,7 @@ import org.invokevirtual.launcher.data.FolderLayoutMode
 import org.invokevirtual.launcher.data.HomeCanvasState
 import org.invokevirtual.launcher.data.DockStyle
 import org.invokevirtual.launcher.data.DrawerLayout
+import org.invokevirtual.launcher.data.DropZone
 import org.invokevirtual.launcher.data.HomeStyle
 import org.invokevirtual.launcher.data.asPixelGridCell
 import org.invokevirtual.launcher.data.LauncherSettings
@@ -153,6 +154,8 @@ data class HomeCanvasActions(
     val onAddWidget: (Int, WidgetHeightTier, TileShapePreset, Int?, Int?, List<CanvasBlock>) -> Unit = { _, _, _, _, _, _ -> },
     val onRemoveBlock: (CanvasBlock, List<CanvasBlock>) -> Unit = { _, _ -> },
     val onMoveBlock: (String, Int, List<CanvasBlock>) -> Unit = { _, _, _ -> },
+    val onMoveBlockNextTo: (String, String, Boolean, List<CanvasBlock>) -> Unit = { _, _, _, _ -> },
+    val onMergeBlocks: (String, String, List<CanvasBlock>) -> Unit = { _, _, _ -> },
     val onSetTileSpan: (String, TileSpan, List<CanvasBlock>) -> Unit = { _, _, _ -> },
     val onSetTileCustomSize: (String, Int, Int, List<CanvasBlock>) -> Unit = { _, _, _, _ -> },
     val onSetWidgetSize: (String, WidgetHeightTier, List<CanvasBlock>) -> Unit = { _, _, _ -> },
@@ -230,6 +233,10 @@ fun HomeCanvas(
         }
         if (isPixelGrid) shown.map { it.asPixelGridCell() } else shown
     }
+
+    val dragState = remember { HomeDragState() }
+    val visibleBlocksById = remember(visibleBlocks) { visibleBlocks.associateBy { it.id } }
+    val dropIndicatorColor = MaterialTheme.colorScheme.primary
 
     var previousBlockIds by remember { mutableStateOf(effectiveBlocks.map { it.id }.toSet()) }
 
@@ -600,9 +607,9 @@ fun HomeCanvas(
                                         )
                                         Text(
                                             text = if (isPixelGrid) {
-                                                "Pixel Grid keeps icons one size and shape · tap to move or remove"
+                                                "Hold and drag to move or group"
                                             } else {
-                                                "Tap any item to change size, shape, color, or position"
+                                                "Drag to move or group · tap to restyle"
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f),
@@ -646,11 +653,37 @@ fun HomeCanvas(
                             GridItemSpan(cols)
                         },
                     ) { index, block ->
-                        val animateMod = if (reducedMotion) {
-                            Modifier
-                        } else {
-                            Modifier.animateItem(placementSpec = itemPlacementSpec)
-                        }
+                        val animateMod = (
+                            if (reducedMotion) {
+                                Modifier
+                            } else {
+                                Modifier.animateItem(placementSpec = itemPlacementSpec)
+                            }
+                            ).homeDragAndDrop(
+                            blockId = block.id,
+                            enabled = isEditMode,
+                            dragState = dragState,
+                            gridState = gridState,
+                            blocksById = visibleBlocksById,
+                            indicatorColor = dropIndicatorColor,
+                            onDragStart = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                selectedBlockId = null
+                            },
+                            onDrop = { drop ->
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (drop.zone == DropZone.MERGE) {
+                                    canvasActions.onMergeBlocks(drop.draggedId, drop.targetId, effectiveBlocks)
+                                } else {
+                                    canvasActions.onMoveBlockNextTo(
+                                        drop.draggedId,
+                                        drop.targetId,
+                                        drop.zone == DropZone.AFTER,
+                                        effectiveBlocks,
+                                    )
+                                }
+                            },
+                        )
                         val isBlockSelected = isEditMode && block.id == selectedBlockId
                         val previewOverride = liveWidgetResizePreview
                             ?.takeIf { it.first == block.id }

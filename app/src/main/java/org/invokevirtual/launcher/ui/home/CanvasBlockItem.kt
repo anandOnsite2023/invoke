@@ -483,9 +483,15 @@ fun CanvasFolderBlockCard(
                                 onClick()
                             }
                         },
-                        onLongClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onLongClick()
+                        // No long-click while editing: a long press there picks the tile up to drag,
+                        // and a long-click handler would swallow the drag that follows.
+                        onLongClick = if (isEditMode) {
+                            null
+                        } else {
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onLongClick()
+                            }
                         },
                     ),
             ) {
@@ -866,9 +872,15 @@ internal fun CanvasTileScaffold(
             onClick(bounds)
         }
     }
-    val longClickHandler = {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        onLongClick()
+    // No long-click while editing: a long press there picks the tile up to drag, and a long-click
+    // handler would swallow the drag that follows.
+    val longClickHandler: (() -> Unit)? = if (isEditMode) {
+        null
+    } else {
+        {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onLongClick()
+        }
     }
 
     val isFloatingIcon = effectiveColumns == 1 &&

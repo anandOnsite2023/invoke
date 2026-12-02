@@ -509,6 +509,25 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     },
+                    onMoveBlockNextTo = { draggedId, targetId, after, fallbackDefaults ->
+                        scope.launch {
+                            container.homeCanvasStore.moveBlockNextTo(
+                                draggedId = draggedId,
+                                targetId = targetId,
+                                after = after,
+                                fallbackDefaults = fallbackDefaults,
+                            )
+                        }
+                    },
+                    onMergeBlocks = { draggedId, targetId, fallbackDefaults ->
+                        scope.launch {
+                            container.homeCanvasStore.mergeBlockInto(
+                                draggedId = draggedId,
+                                targetId = targetId,
+                                fallbackDefaults = fallbackDefaults,
+                            )
+                        }
+                    },
                     onSetTileSpan = { blockId, span, fallbackDefaults ->
                         scope.launch {
                             container.homeCanvasStore.setBlockSpan(

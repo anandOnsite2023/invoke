@@ -656,6 +656,27 @@ class HomeCanvasStore(private val context: Context) {
         }
     }
 
+    suspend fun moveBlockNextTo(
+        draggedId: String,
+        targetId: String,
+        after: Boolean,
+        fallbackDefaults: List<CanvasBlock>,
+    ) {
+        updateBlocks(fallbackDefaults) { list -> list.withBlockMovedNextTo(draggedId, targetId, after) }
+    }
+
+    suspend fun mergeBlockInto(
+        draggedId: String,
+        targetId: String,
+        fallbackDefaults: List<CanvasBlock>,
+    ) {
+        val folderId = "fld_${UUID.randomUUID().toString().take(8)}"
+        val itemIds = List(2) { "fapp_${UUID.randomUUID().toString().take(8)}" }
+        updateBlocks(fallbackDefaults) { list ->
+            list.withBlockMergedInto(draggedId, targetId, folderId) { itemIds[it] }
+        }
+    }
+
     suspend fun addSpacerBlock(
         fallbackDefaults: List<CanvasBlock>,
         span: TileSpan = TileSpan.BANNER,
